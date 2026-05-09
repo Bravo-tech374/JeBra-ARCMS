@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Student Report</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; font-size: 11pt; color: #111; background: #fff; padding: 20px; }
+  .header { text-align: center; border-bottom: 3px solid #1a2a4a; padding-bottom: 12px; margin-bottom: 16px; }
+  .header h1 { font-size: 18pt; color: #1a2a4a; }
+  .header p  { color: #555; font-size: 9pt; margin-top: 3px; }
+  .header h2 { font-size: 13pt; color: #2e5090; margin-top: 6px; letter-spacing: .05em; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; margin-bottom: 14px; font-size: 10pt; }
+  .info-grid span { font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-bottom: 14px; }
+  th { background: #1a2a4a; color: #fff; padding: 6px 8px; text-align: left; }
+  td { padding: 5px 8px; border-bottom: 1px solid #e0e4ea; }
+  tr:nth-child(even) td { background: #f9fafb; }
+  .flag { color: #dc3545; font-weight: 700; }
+  .summary-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 14px; text-align: center; }
+  .summary-box { border: 1.5px solid #2e5090; border-radius: 6px; padding: 10px; }
+  .summary-box .val { font-size: 16pt; font-weight: 700; color: #2e5090; }
+  .summary-box .lbl { font-size: 8pt; color: #666; margin-top: 2px; }
+  .norm-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 14px; text-align: center; font-size: 9pt; }
+  .norm-box { background: #eef2ff; border-radius: 5px; padding: 7px; }
+  .remarks-box { border: 1.5px solid #1a2a4a; border-radius: 6px; padding: 14px; margin-bottom: 14px; }
+  .remarks-box h3 { color: #1a2a4a; font-size: 11pt; margin-bottom: 6px; }
+  .remarks-box p { font-style: italic; color: #333; line-height: 1.5; }
+  .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; font-size: 9pt; }
+  .sig-grid span { font-weight: 700; }
+  .chart-wrap { margin-bottom: 14px; }
+  canvas { max-height: 200px; }
+  .no-print { display: flex; gap: 10px; margin-bottom: 16px; }
+  @media print {
+    .no-print { display: none !important; }
+    body { padding: 10px; }
+  }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 8pt; font-weight: 700; }
+  .badge-ee { background: #d1e7dd; color: #0a5c36; }
+  .badge-me { background: #cfe2ff; color: #084298; }
+  .badge-ae { background: #fff3cd; color: #856404; }
+  .badge-be { background: #f8d7da; color: #842029; }
+</style>
+</head>
+<body>
+<div class="no-print">
+  <button onclick="window.print()" style="padding:8px 18px;background:#1a2a4a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:10pt">🖨 Print / Save as PDF</button>
+  <button onclick="window.close()" style="padding:8px 18px;background:#6c757d;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:10pt">✕ Close</button>
+</div>
+<div id="report-content"><p>Loading report...</p></div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const id = params.get('id');
+const tok = params.get('token');
+
+function levelBadge(level) {
+  const map = { 'Exceeding Expectations':'badge-ee','Meeting Expectations':'badge-me','Approaching Expectations':'badge-ae','Below Expectations':'badge-be' };
+  return `<span class="badge ${map[level]||''}">${level||'—'}</span>`;
+}
+
+async function load() {
+  const res = await fetch(`/api/reports/${id}`, { headers: { Authorization: `Bearer ${tok}` } });
+  const r = await res.json();
+  if (!r || r.error) { document.getElementById('report-content').innerHTML = '<p>Error loading report.</p>'; return; }
+
+  const marksRows = (r.marks||[]).map(m => `
+    <tr>
+      <td>${m.subject_name}</td>
+      <td>${m.marks_obtained} / ${m.max_marks}</td>
+      <td>${m.percentage}%</td>
+      <td><strong>${m.grade}</strong></td>
+      <td>${m.points}</td>
+      <td>${levelBadge(m.performance_level)}</td>
+      <td>${m.teacher_comment||'—'}</td>
+      <td>${m.needs_improvement ? '<span class="flag">⚠ Improve</span>' : '✓'}</td>
+    </tr>`).join('');
+
+  document.getElementById('report-content').innerHTML = `
+    <div class="header">
+      <h1>${r.school?.name||'School Report'}</h1>
+      <p>${r.school?.address||''} &nbsp;|&nbsp; ${r.school?.phone||''} &nbsp;|&nbsp; ${r.school?.email||''}</p>
+      <h2>STUDENT ACADEMIC REPORT</h2>
+    </div>
+
+    <div class="info-grid">
+      <div><span>Student Name:</span> ${r.student_name}</div>
+      <div><span>Admission No:</span> ${r.admission_no}</div>
+      <div><span>Class:</span> ${r.class_name} ${r.section}</div>
+      <div><span>Pathway:</span> ${r.student_pathway||r.class_pathway||'—'}</div>
+      <div><span>Term:</span> ${r.term}</div>
+      <div><span>Academic Year:</span> ${r.academic_year}</div>
+      <div><span>Gender:</span> ${r.gender||'—'}</div>
+      <div><span>Parent/Guardian:</span> ${r.parent_name||'—'}</div>
+    </div>
+
+    <table>
+      <thead><tr><th>Subject</th><th>Marks</th><th>%</th><th>Grade</th><th>Points</th><th>Performance Level</th><th>Teacher Comment</th><th>Alert</th></tr></thead>
+      <tbody>${marksRows}</tbody>
+    </table>
+
+    <div class="summary-grid">
+      <div class="summary-box"><div class="val">${r.overall_percentage}%</div><div class="lbl">Overall %</div></div>
+      <div class="summary-box"><div class="val">${r.overall_grade}</div><div class="lbl">Grade</div></div>
+      <div class="summary-box"><div class="val">${r.mean_points}</div><div class="lbl">Mean Points</div></div>
+      <div class="summary-box"><div class="val" style="font-size:10pt">${r.overall_level}</div><div class="lbl">Performance Level</div></div>
+    </div>
+
+    <div class="norm-grid">
+      <div class="norm-box"><strong>${r.total_marks} / ${r.total_max_marks}</strong><br>Total Marks</div>
+      <div class="norm-box"><strong>${(r.norm_out_of_600||0).toFixed(1)}</strong> / 600<br>Normalised Score</div>
+      <div class="norm-box"><strong>${(r.norm_out_of_56||0).toFixed(1)}</strong> / 56<br>Normalised Score</div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="printChart"></canvas>
+    </div>
+
+    <div class="remarks-box">
+      <h3>Principal's Remarks</h3>
+      <p>${r.principal_remarks || 'Pending approval.'}</p>
+      <div class="sig-grid">
+        <div><span>Principal:</span> ${r.principal_name||'—'}</div>
+        <div><span>Date:</span> ${r.principal_date||'—'}</div>
+        <div><span>Term End Date:</span> ${r.term_end_date||'—'}</div>
+        <div><span>Next Term Starts:</span> ${r.next_term_start||'—'}</div>
+      </div>
+    </div>
+
+    <p style="font-size:8pt;color:#999;text-align:center;margin-top:10px">
+      Generated by Academic Report System &nbsp;|&nbsp; Teacher: ${r.teacher_name} &nbsp;|&nbsp; Status: ${r.status}
+    </p>
+  `;
+
+  // Draw chart
+  new Chart(document.getElementById('printChart'), {
+    type: 'bar',
+    data: {
+      labels: (r.marks||[]).map(m => m.subject_name),
+      datasets: [{
+        label: 'Marks (%)',
+        data: (r.marks||[]).map(m => m.percentage),
+        backgroundColor: (r.marks||[]).map(m => m.needs_improvement ? '#dc3545' : '#2e5090'),
+        borderRadius: 3,
+      }]
+    },
+    options: {
+      scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } },
+      plugins: { legend: { display: false } },
+      animation: { onComplete: () => { if (params.get('autoprint')) window.print(); } }
+    }
+  });
+}
+
+load();
+</script>
+</body>
+</html>

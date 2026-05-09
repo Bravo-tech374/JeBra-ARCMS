@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Academic Report System</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<style>
+/* ── Reset & Base ─────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; color: #222; display: flex; min-height: 100vh; }
+
+/* ── Sidebar ──────────────────────────────────────────────────────────────── */
+#sidebar {
+  width: 240px; min-height: 100vh; background: #1a2a4a; color: #fff;
+  display: flex; flex-direction: column; flex-shrink: 0; position: fixed; top: 0; left: 0; bottom: 0; z-index: 100;
+}
+#sidebar .brand { padding: 24px 20px 16px; border-bottom: 1px solid rgba(255,255,255,.1); }
+#sidebar .brand h2 { font-size: 1.1rem; font-weight: 700; }
+#sidebar .brand p  { font-size: 0.75rem; color: #aac; margin-top: 2px; }
+#sidebar nav { flex: 1; padding: 12px 0; overflow-y: auto; }
+#sidebar nav a {
+  display: flex; align-items: center; gap: 10px; padding: 10px 20px;
+  color: #ccd; text-decoration: none; font-size: 0.88rem; border-left: 3px solid transparent;
+  transition: all .15s; cursor: pointer;
+}
+#sidebar nav a:hover, #sidebar nav a.active {
+  background: rgba(255,255,255,.08); color: #fff; border-left-color: #5b9bd5;
+}
+#sidebar nav .section-label {
+  padding: 14px 20px 4px; font-size: 0.7rem; text-transform: uppercase;
+  letter-spacing: .08em; color: #778; font-weight: 600;
+}
+#sidebar .user-info { padding: 16px 20px; border-top: 1px solid rgba(255,255,255,.1); font-size: 0.82rem; }
+#sidebar .user-info strong { display: block; color: #fff; }
+#sidebar .user-info span { color: #aac; }
+#sidebar .logout-btn {
+  margin: 8px 20px 16px; padding: 8px; background: rgba(255,255,255,.08);
+  border: none; color: #ccd; border-radius: 6px; cursor: pointer; font-size: 0.82rem; width: calc(100% - 40px);
+}
+#sidebar .logout-btn:hover { background: rgba(255,255,255,.15); color: #fff; }
+
+/* ── Main ─────────────────────────────────────────────────────────────────── */
+#main { margin-left: 240px; flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+#topbar {
+  background: #fff; padding: 14px 28px; border-bottom: 1px solid #e0e4ea;
+  display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50;
+}
+#topbar h1 { font-size: 1.15rem; font-weight: 700; color: #1a2a4a; }
+#content { padding: 28px; flex: 1; }
+
+/* ── Cards & Layout ───────────────────────────────────────────────────────── */
+.card { background: #fff; border-radius: 10px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 20px; }
+.card h3 { font-size: 1rem; font-weight: 700; color: #1a2a4a; margin-bottom: 16px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+/* ── Stat Cards ───────────────────────────────────────────────────────────── */
+.stat-card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.stat-card .val { font-size: 2rem; font-weight: 700; color: #2e5090; }
+.stat-card .lbl { font-size: 0.82rem; color: #666; margin-top: 4px; }
+
+/* ── Tables ───────────────────────────────────────────────────────────────── */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+th { background: #f5f7fa; padding: 10px 12px; text-align: left; font-weight: 600; color: #444; border-bottom: 2px solid #e0e4ea; white-space: nowrap; }
+td { padding: 9px 12px; border-bottom: 1px solid #f0f2f5; vertical-align: middle; }
+tr:hover td { background: #fafbfc; }
+
+/* ── Badges ───────────────────────────────────────────────────────────────── */
+.badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+.badge-draft     { background: #f0f2f5; color: #555; }
+.badge-submitted { background: #fff3cd; color: #856404; }
+.badge-approved  { background: #d1e7dd; color: #0a5c36; }
+.badge-rejected  { background: #f8d7da; color: #842029; }
+.badge-warn      { background: #fff3cd; color: #856404; }
+.badge-danger    { background: #f8d7da; color: #842029; }
+.badge-success   { background: #d1e7dd; color: #0a5c36; }
+.badge-info      { background: #cfe2ff; color: #084298; }
+
+/* ── Forms ────────────────────────────────────────────────────────────────── */
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 0.82rem; font-weight: 600; color: #444; margin-bottom: 5px; }
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%; padding: 8px 12px; border: 1.5px solid #dde; border-radius: 7px;
+  font-size: 0.9rem; font-family: inherit; transition: border-color .2s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none; border-color: #2e5090;
+}
+.form-group textarea { resize: vertical; min-height: 70px; }
+
+/* ── Buttons ──────────────────────────────────────────────────────────────── */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 7px; border: none; font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+.btn-primary   { background: #2e5090; color: #fff; }
+.btn-primary:hover { background: #1a2a4a; }
+.btn-success   { background: #198754; color: #fff; }
+.btn-success:hover { background: #146c43; }
+.btn-danger    { background: #dc3545; color: #fff; }
+.btn-danger:hover { background: #b02a37; }
+.btn-warning   { background: #ffc107; color: #000; }
+.btn-warning:hover { background: #e0a800; }
+.btn-secondary { background: #6c757d; color: #fff; }
+.btn-secondary:hover { background: #565e64; }
+.btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+.btn-outline { background: transparent; border: 1.5px solid #2e5090; color: #2e5090; }
+.btn-outline:hover { background: #2e5090; color: #fff; }
+
+/* ── Modal ────────────────────────────────────────────────────────────────── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
+  z-index: 1000; align-items: center; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: #fff; border-radius: 12px; padding: 28px; width: 100%;
+  max-width: 680px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+.modal h2 { font-size: 1.1rem; font-weight: 700; color: #1a2a4a; margin-bottom: 20px; }
+.modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid #eee; }
+
+/* ── Alert ────────────────────────────────────────────────────────────────── */
+.alert { padding: 10px 16px; border-radius: 7px; font-size: 0.88rem; margin-bottom: 14px; }
+.alert-danger  { background: #f8d7da; color: #842029; }
+.alert-success { background: #d1e7dd; color: #0a5c36; }
+.alert-warn    { background: #fff3cd; color: #856404; }
+
+/* ── Improvement flag ─────────────────────────────────────────────────────── */
+.flag-improve { color: #dc3545; font-weight: 700; font-size: 0.8rem; }
+
+/* ── Print / PDF report ───────────────────────────────────────────────────── */
+@media print {
+  #sidebar, #topbar, .no-print { display: none !important; }
+  #main { margin-left: 0; }
+  #content { padding: 0; }
+  .print-report { display: block !important; }
+}
+.print-report { display: none; }
+
+/* ── Misc ─────────────────────────────────────────────────────────────────── */
+.flex-between { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.mt-1 { margin-top: 8px; } .mt-2 { margin-top: 16px; } .mt-3 { margin-top: 24px; }
+.text-muted { color: #888; font-size: 0.82rem; }
+.text-center { text-align: center; }
+.w-full { width: 100%; }
+canvas { max-height: 320px; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="brand">
+    <h2>📚 Academic Reports</h2>
+    <p id="school-name-sidebar">Loading...</p>
+  </div>
+  <nav id="nav-links"></nav>
+  <div class="user-info">
+    <strong id="nav-user-name"></strong>
+    <span id="nav-user-role"></span>
+  </div>
+  <button class="logout-btn" onclick="logout()">🚪 Sign Out</button>
+</aside>
+
+<!-- MAIN -->
+<div id="main">
+  <div id="topbar">
+    <h1 id="page-title">Dashboard</h1>
+    <span id="topbar-right" class="text-muted"></span>
+  </div>
+  <div id="content"></div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal-box">
+    <h2 id="modal-title"></h2>
+    <div id="modal-body"></div>
+    <div class="modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+<script src="app.js?v=2"></script>
+</body>
+</html>

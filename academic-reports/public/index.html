@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Academic Report System — Login</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #1a2a4a 0%, #2e5090 100%);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  }
+  .card {
+    background: #fff; border-radius: 12px; padding: 48px 40px;
+    width: 100%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .logo { text-align: center; margin-bottom: 32px; }
+  .logo h1 { font-size: 1.6rem; color: #1a2a4a; font-weight: 700; }
+  .logo p  { color: #666; font-size: 0.9rem; margin-top: 4px; }
+  label { display: block; font-size: 0.85rem; font-weight: 600; color: #333; margin-bottom: 6px; }
+  input {
+    width: 100%; padding: 10px 14px; border: 1.5px solid #ddd; border-radius: 8px;
+    font-size: 0.95rem; margin-bottom: 18px; transition: border-color .2s;
+  }
+  input:focus { outline: none; border-color: #2e5090; }
+  button {
+    width: 100%; padding: 12px; background: #2e5090; color: #fff;
+    border: none; border-radius: 8px; font-size: 1rem; font-weight: 600;
+    cursor: pointer; transition: background .2s;
+  }
+  button:hover { background: #1a2a4a; }
+  .error { color: #c0392b; font-size: 0.85rem; margin-bottom: 12px; text-align: center; }
+  .hint { margin-top: 20px; font-size: 0.78rem; color: #999; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <h1>📚 Academic Reports</h1>
+    <p>Secure Role-Based Management System</p>
+  </div>
+  <div id="error" class="error" style="display:none"></div>
+  <label for="username">Username</label>
+  <input id="username" type="text" placeholder="Enter username" autocomplete="username">
+  <label for="password">Password</label>
+  <input id="password" type="password" placeholder="Enter password" autocomplete="current-password">
+  <button onclick="login()">Sign In</button>
+  <div class="hint">
+    Default accounts: admin / admin123 &nbsp;|&nbsp; teacher1 / teacher123 &nbsp;|&nbsp; principal / principal123
+  </div>
+</div>
+<script>
+  async function login() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const errEl = document.getElementById('error');
+    errEl.style.display = 'none';
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (!res.ok) { errEl.textContent = data.error; errEl.style.display = 'block'; return; }
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('role', data.role);
+      localStorage.setItem('full_name', data.full_name);
+      localStorage.setItem('user_id', data.id);
+      window.location.href = '/app.html';
+    } catch {
+      errEl.textContent = 'Connection error. Is the server running?';
+      errEl.style.display = 'block';
+    }
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+</script>
+</body>
+</html>
